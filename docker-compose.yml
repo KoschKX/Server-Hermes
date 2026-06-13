@@ -1,0 +1,53 @@
+volumes:
+  data:
+  hermes_home:
+
+services:
+  hermes-agent:
+    build: .
+    container_name: hermes-agent
+    restart: always
+
+    volumes:
+      - ./data:/data
+      - ./hermes_home:/home/hermes/.hermes
+
+    environment:
+      DATA_DIR: /data
+      PYTHONUNBUFFERED: 1
+
+      HERMES_PROVIDER: ollama
+      HERMES_MODEL: gemma4:12b
+      OLLAMA_NUM_CTX: 65536
+
+      OLLAMA_HOST: http://minisforum.fritz.box:11434
+      HERMES_DASHBOARD_INSECURE: "true"
+      HERMES_ADMIN_PASSWORD: "admin"
+
+      # IMPORTANT: prevent "custom provider" fallback
+      HERMES_DISABLE_CUSTOM: "false"
+
+    ports:
+      # Direct access disabled to enforce Nginx whitelist
+      # - "7125:8000"
+      - "9119:9119"
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10mb"
+        max-file: "3"
+
+  nginx-proxy:
+    image: nginx:alpine
+    container_name: hermes-proxy
+    restart: always
+    ports:
+      - "7125:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - hermes-agent
